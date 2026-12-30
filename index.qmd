@@ -1,0 +1,254 @@
+---
+title: "A raindrop off Marys Peak"
+subtitle: "From the Coast Range to the Willamette River"
+lang: en
+format:
+  closeread-html:
+    css: styles.css
+    include-in-header:
+      text: |
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+        <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+    cr-style:
+      narrative-background-color-overlay: "rgba(255,255,255,0.94)"
+      narrative-text-color-overlay: "#1f2a26"
+      narrative-overlay-max-width: 420px
+      section-background-color: "#eef1ee"
+---
+
+```{r}
+#| label: setup
+#| include: false
+# All numbers in the text come from data/stops.json, so they always match the map
+if (!file.exists("data/stops.json")) stop("No data yet. Run R/get_data.R first.")
+s    <- jsonlite::fromJSON("data/stops.json")
+pct  <- function(i, col) paste0(round(s[[col]][i]), "%")
+area <- function(i) format(round(s$area_km2[i]), big.mark = ",")
+```
+
+Rain that lands on the southeast side of Marys Peak has about `r round(max(s$km))` kilometers of stream to travel before it reaches the Willamette River at Corvallis. Scroll to follow one drop, and watch what drains into the water around it.
+
+<!-- ======================= DATA AND MAP CODE (no visible output) ======================= -->
+
+```{ojs}
+//| output: false
+
+stops   = FileAttachment("data/stops.json").json()
+route   = FileAttachment("data/route.json").json()
+basins  = FileAttachment("data/basins.geojson").json()
+network = FileAttachment("data/network.geojson").json()
+
+// Land cover classes: column in stops.json, label, color
+classes = [
+  ["forest",      "Forest",             "#2f6b3a"],
+  ["shrub_grass", "Shrub and grass",    "#a3963f"],
+  ["agriculture", "Pasture and crops",  "#d08a24"],
+  ["developed",   "Developed",          "#b0413a"],
+  ["other",       "Wetland, water, bare", "#3c7fb1"]
+]
+
+places = [
+  ["Marys Peak", [-123.5526, 44.5043]],
+  ["Philomath",  [-123.3676, 44.5401]],
+  ["Corvallis",  [-123.2620, 44.5646]]
+]
+
+// ---- Scroll position -> story position -------------------------------------
+// Trigger 0 is the overview; trigger i (1, 2, ...) is stop i.
+current = Math.min(crTriggerIndex, stops.length)
+
+// The overview shows the whole Marys River watershed (stop 6)
+shown = current === 0 ? 6 : current
+
+// River km the drop should be at: it moves from the previous stop to this one
+// as the reader scrolls through the current text card.
+targetKm = {
+  if (current === 0) return 0;
+  const from = current === 1 ? 0 : stops[current - 2].km;
+  const to   = stops[current - 1].km;
+  return from + (to - from) * Math.min(1, crTriggerProgress / 0.8);
+}
+```
+
+```{ojs}
+//| output: false
+
+// [lon, lat] at a given km, plus the path travelled so far
+along = (km) => {
+  const n = route.km.length;
+  let i = route.km.findIndex(d => d >= km);
+  if (i === -1) i = n - 1;
+  if (i === 0) return { point: route.coords[0], path: [route.coords[0], route.coords[0]] };
+  const t = Math.min(1, (km - route.km[i - 1]) / ((route.km[i] - route.km[i - 1]) || 1));
+  const [a, b] = [route.coords[i - 1], route.coords[i]];
+  const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return { point, path: [...route.coords.slice(0, i), point] };
+}
+
+boundsOf = (stop) => {
+  const f = basins.features.find(d => d.properties.stop === stop);
+  const b = new maplibregl.LngLatBounds();
+  f.geometry.coordinates.flat(Infinity).forEach((v, i, all) => {
+    if (i % 2 === 0) b.extend([v, all[i + 1]]);
+  });
+  return b;
+}
+
+// Keep the watershed clear of the text card (left) and the panel (right)
+padding = () => window.innerWidth > 768
+  ? { top: 60, bottom: 60, left: Math.min(460, window.innerWidth * 0.36), right: Math.min(350, window.innerWidth * 0.27) }
+  : { top: 190, bottom: 40, left: 20, right: 20 }
+```
+
+```{ojs}
+//| output: false
+
+map = {
+  const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+  const round = { "line-cap": "round", "line-join": "round" };
+
+  const m = new maplibregl.Map({
+    container: stage.querySelector(".map"),
+    interactive: false,              // leave the scroll wheel to the story
+    attributionControl: { compact: true },
+    bounds: boundsOf(6),
+    fitBoundsOptions: { padding: padding() },
+    style: {
+      version: 8,
+      sources: {
+        relief: {
+          type: "raster", tileSize: 256, maxzoom: 15,
+          tiles: ["https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}"],
+          attribution: "Relief: USGS The National Map | Streams: NHDPlusV2 | Land cover: EPA StreamCat, NLCD 2019"
+        },
+        basins:    { type: "geojson", data: basins },
+        network:   { type: "geojson", data: network },
+        route:     { type: "geojson", data: line(route.coords) },
+        travelled: { type: "geojson", data: line([route.coords[0], route.coords[0]]) }
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#eef1ee" } },
+        { id: "relief", type: "raster", source: "relief" },
+        { id: "basin-fill", type: "fill", source: "basins", filter: ["==", ["get", "stop"], 6],
+          paint: { "fill-color": "#2a7f8e", "fill-opacity": 0.2 } },
+        { id: "basin-line", type: "line", source: "basins", filter: ["==", ["get", "stop"], 6],
+          paint: { "line-color": "#1b5a66", "line-width": 1.5 } },
+        { id: "network", type: "line", source: "network", layout: round,
+          paint: { "line-color": "#6fa3bf", "line-width": ["interpolate", ["linear"], ["get", "order"], 1, 0.6, 5, 2.4] } },
+        { id: "route", type: "line", source: "route", layout: round,
+          paint: { "line-color": "#2b6c99", "line-width": 2, "line-opacity": 0.7 } },
+        { id: "travelled", type: "line", source: "travelled", layout: round,
+          paint: { "line-color": "#08306b", "line-width": 4.5 } }
+      ]
+    }
+  });
+
+  for (const [name, lngLat] of places) {
+    const el = document.createElement("div");
+    el.className = "place";
+    el.textContent = name;
+    new maplibregl.Marker({ element: el, anchor: "left", offset: [-3, 0] }).setLngLat(lngLat).addTo(m);
+  }
+
+  await m.once("style.load");
+  invalidation.then(() => m.remove());
+  return m;
+}
+
+// The drop glides toward its target, which smooths out jumpy scrolling
+drop = {
+  const el = document.createElement("div");
+  el.innerHTML = `<svg width="26" height="34" viewBox="0 0 26 34" aria-hidden="true">
+    <path d="M13 1.5C13 1.5 2 14 2 21.5a11 11 0 0 0 22 0C24 14 13 1.5 13 1.5Z"
+          fill="#1f78b4" stroke="#fff" stroke-width="2"/></svg>`;
+  const marker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(route.coords[0]).addTo(map);
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let km = 0, target = 0, frame = null;
+
+  const draw = () => {
+    km = still || Math.abs(target - km) < 0.005 ? target : km + (target - km) * 0.12;
+    const { point, path } = along(km);
+    marker.setLngLat(point);
+    map.getSource("travelled").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: path } });
+    frame = km === target ? null : requestAnimationFrame(draw);
+  };
+  invalidation.then(() => { cancelAnimationFrame(frame); marker.remove(); });
+  return { moveTo(t) { target = t; if (frame === null) frame = requestAnimationFrame(draw); } };
+}
+```
+
+```{ojs}
+//| output: false
+
+// ---- Reactions: these three cells re-run as the reader scrolls ---------------
+moveDrop = drop.moveTo(targetKm)
+
+moveCamera = {
+  map.setFilter("basin-fill", ["==", ["get", "stop"], shown]);
+  map.setFilter("basin-line", ["==", ["get", "stop"], shown]);
+  map.fitBounds(boundsOf(shown), { padding: padding(), duration: 1800, maxZoom: 13.5 });
+}
+
+updatePanel = {
+  const d = stops[shown - 1];
+  stage.querySelector("h3").textContent = d.name;
+  stage.querySelector(".area").textContent =
+    `Drains ${d.area_km2.toLocaleString("en-US", { maximumFractionDigits: 0 })} km²`;
+  for (const [key] of classes) {
+    stage.querySelector(`[data-bar="${key}"]`).style.width = `${d[key]}%`;
+    stage.querySelector(`[data-val="${key}"]`).textContent = `${d[key].toFixed(0)}%`;
+  }
+}
+```
+
+<!-- ======================= THE STORY ======================= -->
+<!-- One paragraph per trigger. Trigger 1 = stop 1 in R/get_data.R, and so on.  -->
+
+:::{.cr-section layout="overlay-left"}
+
+This is the Marys River watershed. The blue line is the route ahead, starting high on Marys Peak and ending in Corvallis. @cr-map
+
+**South Fork Rock Creek.** The drop starts in a watershed of just `r area(1)` km². Conifers cover `r pct(1, "conifer")` of it. @cr-map
+
+**Rock Creek.** Other forks have joined, and the watershed is now `r area(2)` km². This is one of Corvallis's drinking water sources, and most of the area is closed to the public to protect it. @cr-map
+
+**Greasy Creek.** Forest still covers `r pct(3, "forest")` of the watershed, but pasture and crops have appeared, at `r pct(3, "agriculture")`. @cr-map
+
+**The Marys River.** Greasy Creek meets a main stem that has come around the north side of the peak. The watershed jumps from `r area(3)` to `r area(4)` km². @cr-map
+
+**Muddy Creek joins.** The watershed nearly doubles again, to `r area(5)` km², and its character changes. Pasture and crops go from `r pct(4, "agriculture")` to `r pct(5, "agriculture")`. @cr-map
+
+**The mouth of the Marys.** The drop has reached Corvallis. Conifers, `r pct(1, "conifer")` of the watershed at the start, are down to `r pct(6, "conifer")`. @cr-map
+
+**The Willamette.** The Marys River's `r area(6)` km² are only `r paste0(round(100 * s$area_km2[6] / s$area_km2[7]), "%")` of the land draining to this point. Zoomed out, forest is back up to `r pct(7, "forest")`, because so much of the basin is mountains. @cr-map
+
+:::{#cr-map}
+
+```{ojs}
+//| echo: false
+
+stage = {
+  const el = document.createElement("div");
+  el.className = "stage";
+  el.innerHTML = `
+    <div class="map" role="img" aria-label="Map following a raindrop from Marys Peak to the Willamette River"></div>
+    <div class="panel">
+      <h3></h3><p class="area"></p>
+      ${classes.map(([key, label, color]) => `
+        <div class="row-lc">
+          <span>${label}</span><span data-val="${key}"></span>
+          <div class="track"><div class="bar" data-bar="${key}" style="background:${color}"></div></div>
+        </div>`).join("")}
+      <p class="note">Land cover of everything upstream, 2019</p>
+    </div>`;
+  return el;
+}
+```
+
+:::
+
+:::
+
+## About the data {.unnumbered}
+
+Flowlines are from NHDPlusV2, and watersheds are from the USGS Network Linked Data Index. Land cover is from the EPA StreamCat dataset (NLCD 2019), summarized over the full watershed upstream of each stop and retrieved with the [StreamCatTools](https://github.com/USEPA/StreamCatTools) R package. The Rock Creek details are from the [City of Corvallis](https://www.corvallisoregon.gov/node/63166).

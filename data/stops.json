@@ -1,0 +1,93 @@
+[
+  {
+    "comid": 23764833,
+    "name": "South Fork Rock Creek",
+    "stop": 1,
+    "area_km2": 8.9118,
+    "conifer": 89.07,
+    "forest": 94,
+    "shrub_grass": 0.95,
+    "agriculture": 0,
+    "developed": 5.05,
+    "other": 0,
+    "km": 5.1556
+  },
+  {
+    "comid": 23763931,
+    "name": "Rock Creek",
+    "stop": 2,
+    "area_km2": 38.6928,
+    "conifer": 81.92,
+    "forest": 91.53,
+    "shrub_grass": 1.75,
+    "agriculture": 0.63,
+    "developed": 5.78,
+    "other": 0.3,
+    "km": 11.8717
+  },
+  {
+    "comid": 23762939,
+    "name": "Greasy Creek",
+    "stop": 3,
+    "area_km2": 90.6552,
+    "conifer": 69.02,
+    "forest": 81.59,
+    "shrub_grass": 5.01,
+    "agriculture": 5.12,
+    "developed": 7.33,
+    "other": 0.96,
+    "km": 19.4445
+  },
+  {
+    "comid": 23762897,
+    "name": "Marys River below Greasy Creek",
+    "stop": 4,
+    "area_km2": 378.6714,
+    "conifer": 55.71,
+    "forest": 74.31,
+    "shrub_grass": 9.03,
+    "agriculture": 8.02,
+    "developed": 6.98,
+    "other": 1.66,
+    "km": 25.1729
+  },
+  {
+    "comid": 23762893,
+    "name": "Marys River below Muddy Creek",
+    "stop": 5,
+    "area_km2": 717.777,
+    "conifer": 45.71,
+    "forest": 59.41,
+    "shrub_grass": 7.23,
+    "agriculture": 22.77,
+    "developed": 6.73,
+    "other": 3.85,
+    "km": 32.2657
+  },
+  {
+    "comid": 23762879,
+    "name": "Marys River at its mouth",
+    "stop": 6,
+    "area_km2": 784.9332,
+    "conifer": 43.17,
+    "forest": 56.77,
+    "shrub_grass": 6.85,
+    "agriculture": 23.79,
+    "developed": 8.77,
+    "other": 3.81,
+    "km": 41.7363
+  },
+  {
+    "comid": 23762877,
+    "name": "Willamette River at Corvallis",
+    "stop": 7,
+    "area_km2": 11376.3474,
+    "conifer": 68.37,
+    "forest": 71.43,
+    "shrub_grass": 8.56,
+    "agriculture": 12.07,
+    "developed": 4.26,
+    "other": 3.68,
+    "km": 43.8221
+  }
+]

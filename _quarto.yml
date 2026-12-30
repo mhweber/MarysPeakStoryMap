@@ -1,0 +1,7 @@
+project:
+  type: default
+  output-dir: docs        # GitHub Pages: Settings > Pages > deploy from main, /docs
+  render:
+    - index.qmd
+  resources:
+    - .nojekyll             # stops GitHub Pages from skipping _extensions/ (Closeread's CSS)
